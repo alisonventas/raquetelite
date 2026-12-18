@@ -1083,7 +1083,8 @@ A.cam=()=>camIn.click();
 <script>
 /* ===== Raquet Elite: copia a Google Sheets (vía Apps Script) ===== */
 (function(){
-let enviando=false,ultimoIntento=0;
+let enviando=false,ultimoIntento=0,pendiente=false,temporizador=null;
+const _saveBase=save;   /* guardado original (sin enviar), para no crear bucles */
 
 /* Todos los registros actuales; la hoja se actualiza como espejo de la app */
 function registros(){
@@ -1096,20 +1097,29 @@ function registros(){
 async function enviar(auto){
   const url=(S.settings.sheetUrl||'').trim();
   if(!url){if(!auto)toast('Primero guarde el enlace de la hoja en Configuración');return}
-  if(enviando)return;
+  if(enviando){pendiente=true;return}
   enviando=true;ultimoIntento=Date.now();
   if(!auto)toast('Enviando a Google Sheets…');
   try{
     await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(registros())});
-    S.settings.lastSheet=today();save();
+    S.settings.lastSheet=today();_saveBase();
     if(!auto)toast('Enviado a Google Sheets ✔ revise la hoja');
   }catch(e){if(!auto)toast('No se pudo enviar. Revise la conexión a internet.')}
-  enviando=false}
+  enviando=false;
+  if(pendiente){pendiente=false;programar()}}
 
 A.gsSaveUrl=()=>{const u=($('#c-gs').value||'').trim();
   if(u&&!/^https:\/\/script\.google\.com\//.test(u))return toast('El enlace debe empezar con https://script.google.com/');
   S.settings.sheetUrl=u;addLog('Configuró el enlace de Google Sheets');save();render();toast('Enlace guardado ✔')};
 A.gsSend=()=>enviar(false);
+
+/* Envío automático: cada cambio guardado se envía 5 segundos después (se agrupan cambios seguidos) */
+function programar(){
+  if(!S.settings.sheetUrl)return;
+  clearTimeout(temporizador);
+  temporizador=setTimeout(()=>enviar(true),5000);
+}
+save=function(){_saveBase();programar()};
 
 /* Copia automática cada vez que se abre la app: una vez por sesión, después de iniciar sesión y cargar los datos */
 let enviadoAlAbrir=false;
