@@ -1111,11 +1111,12 @@ A.gsSaveUrl=()=>{const u=($('#c-gs').value||'').trim();
   S.settings.sheetUrl=u;addLog('Configuró el enlace de Google Sheets');save();render();toast('Enlace guardado ✔')};
 A.gsSend=()=>enviar(false);
 
-/* Copia automática una vez al día mientras la app esté abierta */
+/* Copia automática cada vez que se abre la app: una vez por sesión, después de iniciar sesión y cargar los datos */
+let enviadoAlAbrir=false;
 setInterval(()=>{
-  if(!authed||!S.settings.sheetUrl||S.settings.lastSheet===today())return;
-  if(Date.now()-ultimoIntento<30*60*1000)return;
-  enviar(true)},60000);
+  if(!authed||enviadoAlAbrir||!S.settings.sheetUrl)return;
+  enviadoAlAbrir=true;
+  enviar(true)},3000);
 })();
 </script>
 </body>
